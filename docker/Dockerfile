@@ -72,6 +72,13 @@ WORKDIR /etc/ssl/certs
 RUN ln -s NginxProxyManager.crt 1d0e3f10.0 && update-ca-certificates
 
 WORKDIR /app
+# The repo pins package.json at 2.0.0; stamp the real version so /api and the footer report it
+# Only semver values: local builds pass labels like "dev" that /api cannot parse
+RUN if echo "${BUILD_VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+'; then \
+		jq --arg v "${BUILD_VERSION}" '.version = $v' package.json > /tmp/package.json \
+		&& mv /tmp/package.json package.json; \
+	fi \
+	&& jq -r .version package.json
 RUN yarn install \
 	&& yarn cache clean
 
