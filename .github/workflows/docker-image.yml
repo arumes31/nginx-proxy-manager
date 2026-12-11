@@ -127,7 +127,13 @@ jobs:
           docker run -d --name npm -p 8181:81 -v /data -v /etc/letsencrypt "$TAG"
           for _ in $(seq 1 90); do
             if curl -fsS http://127.0.0.1:8181/api/ | grep -q '"status":"OK"'; then
-              echo "API is up"; docker rm -f npm; exit 0
+              echo "API is up"
+              # The reported version must match .version, not the 2.0.0 pinned in package.json
+              IFS=. read -r MAJ MIN REV < .version
+              got=$(curl -fsS http://127.0.0.1:8181/api/ | jq -c .version)
+              docker rm -f npm
+              [ "$got" = "{\"major\":$MAJ,\"minor\":$MIN,\"revision\":$REV}" ] || { echo "version $got != $(cat .version)"; exit 1; }
+              exit 0
             fi
             sleep 2
           done
